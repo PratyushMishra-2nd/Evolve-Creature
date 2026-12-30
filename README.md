@@ -24,6 +24,13 @@ Without the last two rules the winners crawl and leap instead of walking. `counc
 The leader starts on the line. The others line up behind it, so that they do not start in a heap, and each one's distance counts
 from where it stood.
 
+## Known limits
+- Feet slide: added over all the feet, about half a metre for each metre walked. More grip cut that by 30 to 70%,
+  but creatures then walked only 60 to 80% as far. Taking points off for sliding bred creatures that lunge
+  and faint. So it stays as it is.
+- Late in a run one family often takes over, so the leaders look alike.
+- Not tested in Firefox, Safari or on a real phone.
+
 ## Work on it
 | Command | What it does |
 | --- | --- |

@@ -6,7 +6,7 @@
     "test": "bun test",
     "check": "tsc --noEmit",
     "build": "bun tools/build.ts",
-    "bench": "bun build tools/bench.ts --target=node --outfile=dist/bench.mjs && node dist/bench.mjs && bun dist/bench.mjs"
+    "bench": "bun build tools/bench.ts --target=node --outfile=council/lab/bench.mjs && node council/lab/bench.mjs && bun council/lab/bench.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/schibsted-grotesk": "^6.0.2",
