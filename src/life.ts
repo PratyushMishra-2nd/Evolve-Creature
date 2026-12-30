@@ -30,10 +30,10 @@ export class Life {
     this.quiet = record ? 0 : this.quiet + 1; this.herd = next(this.seed, gen, herd, order, this.quiet >= STUCK).herd; this.gen = gen + 1;
     return { gen, world: w, herd, order, scores, record, leader: herd[top]!.family };
   }
-  save(): string { return JSON.stringify({ v: 1, seed: this.seed, gen: this.gen, world: this.world.id, quiet: this.quiet, log: this.log, herd: this.herd.map(write), records: Object.fromEntries(Object.entries(this.records).map(([k, r]) => [k, r.map(x => [x.gen, x.score, write(x.genome)])])) }); }
+  save(): string { return JSON.stringify({ v: 2, seed: this.seed, gen: this.gen, world: this.world.id, quiet: this.quiet, log: this.log, herd: this.herd.map(write), records: Object.fromEntries(Object.entries(this.records).map(([k, r]) => [k, r.map(x => [x.gen, x.score, write(x.genome)])])) }); }
   static load(text: string): Life | null {
     try {
-      const d = JSON.parse(text), life = new Life(d.seed), herd = d.herd.map(read) as (Genome | null)[]; if (d.v !== 1 || herd.length !== HERD || herd.some(g => !g) || !Number.isInteger(d.gen)) return null;
+      const d = JSON.parse(text), life = new Life(d.seed), herd = d.herd.map(read) as (Genome | null)[]; if (d.v !== 2 || herd.length !== HERD || herd.some(g => !g) || !Number.isInteger(d.gen)) return null;
       life.herd = herd as Genome[]; life.gen = d.gen; life.world = world(d.world); life.quiet = d.quiet; life.log = d.log;
       for (const [k, list] of Object.entries(d.records) as [string, [number, number, string][]][]) life.records[k] = list.map(([gen, score, code]) => { const genome = read(code); if (!genome) throw 0; return { gen, score, genome }; });
       return life;
