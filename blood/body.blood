@@ -94,8 +94,18 @@ namespace body
                     let my: f64 = if ey > far { far } else { if ey < -far { -far } else { ey } }
                     b[n] = px + mx
                     b[n + 1] = py + my
-                    b[n + 4] = mx * inv
-                    b[n + 5] = my * inv
+                    let vx = mx * inv
+                    let vy = my * inv
+                    // The ground stops a node but never throws it, or the corners of steps would fire creatures into the air.
+                    if push > 0.0 {
+                        let away = vx * nx + vy * ny
+                        if away > 0.0 {
+                            vx = vx - away * nx
+                            vy = vy - away * ny
+                        }
+                    }
+                    b[n + 4] = vx
+                    b[n + 5] = vy
                 }
             }
             b[o] = tick

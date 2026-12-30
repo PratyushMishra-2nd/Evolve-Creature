@@ -13,10 +13,10 @@ export function race(run: Run, genomes: Genome[], w: World): number[] { const h 
 /** Places from first to last. Ties go to the lower number, so the order never depends on a browser's sort. */
 export const rank = (scores: ArrayLike<number>): number[] => Array.from(scores, (_, i) => i).sort((a, b) => scores[b]! - scores[a]! || a - b);
 export const first = (seed: number, count = HERD): Genome[] => Array.from({ length: count }, (_, i) => birth(random(mix(seed, 0, i)), i));
-/** The next generation. No family may fill more than a quarter of the parents, so several ways of walking stay alive. */
-export function next(seed: number, gen: number, herd: Genome[], order: number[]): { herd: Genome[]; parents: number[] } {
+/** The next generation. When the herd is stuck, a tenth of it are newcomers and changes are bigger. No family may fill more than a quarter of the parents, so several ways of walking stay alive. */
+export function next(seed: number, gen: number, herd: Genome[], order: number[], stuck = false): { herd: Genome[]; parents: number[] } {
   const seen = new Map<number, number>(), pool: number[] = [];
   for (const i of order) { const f = herd[i]!.family, n = seen.get(f) ?? 0; if (n < PER_FAMILY && pool.length < PARENTS) { pool.push(i); seen.set(f, n + 1); } }
   const parents = herd.map((_, i) => i < ELITE ? pool[i]! : -1);
-  return { herd: herd.map((_, i) => { if (i < ELITE) return herd[pool[i]!]!; const r = random(mix(seed, gen, i)), p = pool[r.below(pool.length)]!; parents[i] = p; return mutate(r, herd[p]!, MUTATION); }), parents };
+  return { herd: herd.map((_, i) => { if (i < ELITE) return herd[pool[i]!]!; const r = random(mix(seed, gen, i)); if (stuck && i >= herd.length - herd.length / 10) return birth(r, (gen * 7 + i) % 400); const p = pool[r.below(pool.length)]!; parents[i] = p; return mutate(r, herd[p]!, stuck ? { ...MUTATION, size: 0.3 } : MUTATION); }), parents };
 }

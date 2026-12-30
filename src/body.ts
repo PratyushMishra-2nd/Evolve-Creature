@@ -58,7 +58,10 @@ export function run(b: Float64Array, wire: Uint8Array, land: Float64Array, from:
             if (n === o + HEAD) hit = 1;
           } else b[n + PUSH] = 0;
           const ex = x - px, ey = y - py, mx = ex > far ? far : ex < -far ? -far : ex, my = ey > far ? far : ey < -far ? -far : ey;
-          b[n] = px + mx; b[n + Y] = py + my; b[n + VX] = mx * inv; b[n + VY] = my * inv;
+          let vx = mx * inv, vy = my * inv;
+          // The ground stops a node but never throws it, or the corners of steps would fire creatures into the air.
+          if (push > 0) { const away = vx * nx + vy * ny; if (away > 0) { vx -= away * nx; vy -= away * ny; } }
+          b[n] = px + mx; b[n + Y] = py + my; b[n + VX] = vx; b[n + VY] = vy;
         }
       }
       b[o + TICK] = tick;
