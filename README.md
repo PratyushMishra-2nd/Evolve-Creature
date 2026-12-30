@@ -8,7 +8,7 @@ compiled to WebAssembly.
 ## What to do
 - Watch. The first ten generations play by themselves.
 - **Next surprise** evolves until something happens: a record beaten by 10%, a new leading family, or 40 quiet generations.
-- **Wake the dead** makes every past champion run again. Each one stops on its own bones.
+- **Wake the dead** makes the past champions run again, up to 12 of them. Each one stops on its own bones.
 - **Ground** moves the same herd to hills, steps, ice or the moon.
 - Click a creature to slow it down and see its muscles work. Scroll down to dig.
 - **More** has skip 10, make your own creature, creature codes, and the seed.

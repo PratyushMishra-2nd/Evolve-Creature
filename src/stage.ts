@@ -32,15 +32,17 @@ export interface Scene {
 const FONT = "\"Schibsted Grotesk Variable\", system-ui, sans-serif", ease = (t: number) => t * t * (3 - 2 * t), mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export class Stage {
-  readonly c: CanvasRenderingContext2D; w = 0; h = 0; x = START - 3; scale = 100; dock = 110; /** Bottom of the words at the top left. */ under = 200; private crowd = new Crowd();
+  readonly c: CanvasRenderingContext2D; w = 0; h = 0; x = START - 3; scale = 100; dock = 110; /** Bottom of the words at the top left. */ under = 200; /** Right edge of those words. */ words = 300; private crowd = new Crowd();
   /** Where things were last drawn, for clicks: runners and dig rows. */
-  spots: { i: number; x: number; y: number; r: number }[] = []; rows: { top: number; bottom: number }[] = [];
+  spots: { i: number; x: number; y: number; r: number; /** Drawn in full, so it wins a click over the crowd. */ front?: boolean }[] = [];
+  /** How far the metre marks and the bones are moved, so that they fit a creature that lined up behind the start. */
+  shift = 0; /** A panel covers the right side, so the leader stays more to the left. */ aside = false; rows: { top: number; bottom: number }[] = [];
   constructor(readonly canvas: HTMLCanvasElement) { this.c = canvas.getContext("2d", { alpha: false })!; }
   resize() { const d = Math.min(2, devicePixelRatio || 1), r = this.canvas.getBoundingClientRect(); this.w = r.width; this.h = r.height; this.canvas.width = Math.round(r.width * d); this.canvas.height = Math.round(r.height * d); this.c.setTransform(d, 0, 0, d, 0, 0); }
   /** Pixels per metre in the race. Very wide windows show more sky, not smaller creatures. */
   get zoom() { return this.w < 640 ? Math.min(this.w / 4.5, this.h * 0.64 / 4) : Math.max(60, Math.min(170, this.w / 11, this.h * 0.64 / 4)); }
   /** Where on the screen the leader stays, from left to right. */
-  get lead() { return this.w < 640 ? 0.62 : 0.6; }
+  get lead() { return this.w < 640 ? 0.62 : this.aside ? 0.4 : 0.6; }
   /** Moves the camera towards the leader. */
   follow(s: Scene, dt: number, to: number, scale: number) { const k = s.calm ? 1 : 1 - Math.pow(0.02, dt); this.scale += (scale - this.scale) * (s.calm ? 1 : 1 - Math.pow(0.12, dt)); const want = to - this.w / this.scale * this.lead; this.x += (want - this.x) * k; }
   cut(to: number) { this.scale = this.zoom; this.x = to - this.w / this.scale * this.lead; }
@@ -69,7 +71,7 @@ export class Stage {
     }
   }
   /** Screen x for a distance from the start line, somewhere between the race view and the dig view. */
-  private across(metres: number, dig: number, most: number) { const side = this.w < 640 ? 92 : 96, live = (START + metres - this.x) * this.scale, all = side + metres * (this.w - side - (this.w < 640 ? 76 : 150)) / Math.max(4, most); return mix(live, all, dig); }
+  private across(metres: number, dig: number, most: number) { const side = this.w < 640 ? 92 : 96, live = (START + metres + this.shift - this.x) * this.scale, all = side + metres * (this.w - side - (this.w < 640 ? 116 : 150)) / Math.max(4, most); return mix(live, all, dig); }
 
   private race(s: Scene, skin: Skin, line: number, dig: number) {
     const { c, w } = this, k = this.scale, land = s.world.land, left = this.x, right = left + w / k; c.save(); c.globalAlpha = 1 - dig; c.translate(-left * k, line); c.scale(k, -k);
@@ -89,18 +91,23 @@ export class Stage {
     front();
     const shapes = s.cast ? s.stars.map(q => ({ q, s: shape(s.cast!.body, q.i * B.SIZE, s.cast!.genomes[q.i]!) })) : [];
     for (const { q, s: body } of [...shapes].reverse()) {
-      const x = body.x + (q.off ?? 0), { size, lift } = lane(q); if (x < left - 3 || x > right + 3) continue; const g = s.cast!.genomes[q.i]!, picked = s.picked === q.i;
-      c.save(); c.translate(x, lift); c.scale(size, size); c.translate(-body.x, 0); creature(c, body, g, { out: s.cast!.out(q.i), rest: !!s.cast!.made[q.i], time: s.time, id: q.i, pulls: picked ? pulls(s.cast!, q.i) : undefined }); c.restore(); this.spots.push({ i: q.i, x: (x - left) * k, y: line - (body.y * size + lift) * k, r: 0.75 * k * size });
+      const { x, size, lift } = lane(q, body.x, land); if (x < left - 3 || x > right + 3) continue; const g = s.cast!.genomes[q.i]!, picked = s.picked === q.i;
+      c.save(); c.translate(x, lift); c.scale(size, size); c.translate(-body.x, 0); creature(c, body, g, { out: s.cast!.out(q.i), rest: !!s.cast!.made[q.i], time: s.time, id: q.i, pulls: picked ? pulls(s.cast!, q.i) : undefined }); c.restore(); // Everything you can see of it can be clicked: head, torso, hips, legs and feet.
+      const spot = (px: number, py: number, r: number) => this.spots.push({ i: q.i, x: (x + (px - body.x) * size - left) * k, y: line - (py * size + lift) * k, r: r * size * k + 6, front: true });
+      spot(body.x, body.y, 0.3); for (const p of [body.head, ...body.torso]) spot(p.x, p.y, p.r); for (const h of body.hips) for (const t of [0.35, 0.7, 1]) spot((h.a.x + h.b.x) / 2 * (1 - t) + h.foot.x * t, (h.a.y + h.b.y) / 2 * (1 - t) + h.foot.y * t, 0.13);
     }
+    // A flag where the count stopped, because a body can still tumble on.
+    const told = s.stars.find(q => q.i === s.picked) ?? s.stars[0];
+    if (told && s.cast?.out(told.i) && !s.cast.made[told.i] && s.cast.score(told.i) > 0.3) { const x = START + s.cast.score(told.i) + (told.off ?? 0), y = ramp(land, x); c.fillStyle = INK; c.fillRect(x - 0.02, y, 0.04, 0.75); c.fillStyle = BONE; c.beginPath(); c.moveTo(x + 0.02, y + 0.75); c.lineTo(x + 0.4, y + 0.62); c.lineTo(x + 0.02, y + 0.48); c.fill(); }
     c.restore();
     // Names, and signs for those who have dropped out of sight.
     c.save(); c.globalAlpha = 1 - Math.min(1, dig * 3); c.textAlign = "center"; let late = 0; const taken: { x: number; y: number; w: number }[] = [];
-    const tops = shapes.map(({ q, s: b }) => { const { size, lift } = lane(q); return { q, x: (b.x + (q.off ?? 0) - left) * k, top: line - (b.top * size + lift) * k, r: 0.8 * size * k, always: !!q.label }; }), seen = this.spots.find(p => p.i === s.point);
+    const tops = shapes.map(({ q, s: b }) => { const { x, size, lift } = lane(q, b.x, land); return { q, x: (x - left) * k, top: line - (b.top * size + lift) * k, r: 0.8 * size * k, always: !!q.label }; }), seen = this.spots.find(p => p.i === s.point);
     if (seen && s.cast && !tops.some(o => o.q.i === s.point)) tops.push({ q: { i: s.point, label: "" }, x: seen.x, top: seen.y - seen.r, r: seen.r, always: false });
     for (const { q, x, top, r, always } of tops) {
       if (!always && q.i !== s.point && q.i !== s.picked) continue; const text = q.label || name(s.cast!.genomes[q.i]!); c.font = `700 ${this.w < 640 ? 16 : 19}px ${FONT}`; const wide = c.measureText(text).width, mid = Math.max(wide / 2 + 14, Math.min(w - wide / 2 - 14, x));
       if (always && x < 10) { const edge = Math.max(18, Math.min(56, w * 0.036)), y = Math.max(this.under + 34, 0) + late++ * 25; c.textAlign = "left"; c.fillStyle = INK; c.fillText(`${text}, ${Math.max(0, s.cast!.score(q.i)).toFixed(1)} m`, edge + 18, y); c.beginPath(); c.moveTo(edge + 9, y - 11); c.lineTo(edge, y - 5.5); c.lineTo(edge + 9, y); c.fill(); c.textAlign = "center"; continue; }
-      let y = top - 18; for (const o of tops) if (Math.abs(o.x - mid) < wide / 2 + r + o.r - 0.3 * k) y = Math.min(y, o.top - 18); for (let t = 0; t < 6 && taken.some(p => Math.abs(p.x - mid) < (p.w + wide) / 2 + 8 && Math.abs(p.y - y) < 27); t++) y -= 28; taken.push({ x: mid, y, w: wide });
+      let y = top - 18; for (const o of tops) if (Math.abs(o.x - mid) < wide / 2 + r + o.r - 0.3 * k) y = Math.min(y, o.top - 18); for (let t = 0; t < 6 && taken.some(p => Math.abs(p.x - mid) < (p.w + wide) / 2 + 8 && Math.abs(p.y - y) < 27); t++) y -= 28; if (y - 22 < this.under && mid - wide / 2 - 12 < this.words) { if (q !== s.stars[0]) continue; y = this.under + 26; } taken.push({ x: mid, y, w: wide });
       // A backing of sky keeps the name readable over the herd.
       c.fillStyle = skin.sky; c.beginPath(); c.roundRect(mid - wide / 2 - 9, y - 20, wide + 18, 30, 10); c.fill(); c.fillStyle = INK; c.fillText(text, mid, y); c.fillStyle = coat(s.cast!.genomes[q.i]!)[0]; c.fillRect(mid - wide / 2, y + 4, wide, 3);
     }
@@ -113,10 +120,10 @@ export class Stage {
     c.fillStyle = skin.soil; c.fillRect(0, line + (dig < 0.98 ? 0.4 * this.scale * (1 - dig) : 0), w, h); if (dig > 0) { c.globalAlpha = dig; c.fillStyle = skin.soil; c.fillRect(0, line, w, h); c.fillStyle = skin.turf; c.fillRect(0, line, w, 12); c.globalAlpha = 1; }
     // Metres, cut into the turf.
     c.textAlign = "center"; c.font = `600 16px ${FONT}`; c.fillStyle = BONE;
-    if (dig < 0.5 && !(s.still && !s.cast)) { c.globalAlpha = 1 - dig * 2; const every = this.scale > 40 ? 5 : 10; for (let m = 0; m < 400; m += every) { const x = (START + m - this.x) * this.scale; if (x < -30) continue; if (x > w + 30) break; c.fillRect(x - 1, line + 0.2 * this.scale, 2, 9); c.fillText(m ? `${m} m` : "Start", x, line + 0.2 * this.scale + 28); } c.globalAlpha = 1; }
+    if (dig < 0.5 && !(s.still && !s.cast)) { c.globalAlpha = 1 - dig * 2; const every = this.scale > 40 ? 5 : 10; for (let m = 0; m < 400; m += every) { const x = (START + m + this.shift - this.x) * this.scale; if (x < -30) continue; if (x > w + 30) break; c.fillRect(x - 1, line + 0.2 * this.scale, 2, 9); c.fillText(m ? `${m} m` : "Start", x, line + 0.2 * this.scale + 28); } c.globalAlpha = 1; }
     const latest = Math.max(...s.fossils.map(f => f.lit), -9), live = line + 0.55 * this.scale;
     if (!s.still) s.fossils.forEach((f, i) => {
-      const row = n - 1 - i, top = line + 14 + row * tall, base = mix(live + 0.8 * this.scale, top + tall - 5, dig), size = mix(this.scale * 0.55, Math.min(this.scale * 0.6, tall / 2.05), dig), x = this.across(f.story.rest, dig, most), tone = blend(coat(f.record.genome)[0], "#ffffff", 0.3), glow = Math.max(0, 1 - (s.time - f.lit) / 1.4), age = s.time - f.born, sink = s.calm ? 1 : Math.min(1, age / 0.7);
+      const row = n - 1 - i, top = line + 14 + row * tall, base = mix(Math.min(live + 0.8 * this.scale, bottom - 6), top + tall - 5, dig), size = mix(this.scale * 0.55, Math.min(this.scale * 0.6, tall / 2.05), dig), x = this.across(f.story.rest, dig, most), tone = blend(coat(f.record.genome)[0], "#ffffff", 0.3), glow = Math.max(0, 1 - (s.time - f.lit) / 1.4), age = s.time - f.born, sink = s.calm ? 1 : Math.min(1, age / 0.7);
       if (dig > 0) {
         this.rows[i] = { top, bottom: top + tall }; c.globalAlpha = dig; if (row % 2) { c.fillStyle = skin.deep; c.fillRect(0, top, w, tall); } if (s.hover === i) { c.fillStyle = "#ffffff18"; c.fillRect(0, top, w, tall); }
         // Its footprints.
@@ -126,7 +133,7 @@ export class Stage {
       }
       if (x < -120 || x > w + 120) return;
       c.save(); c.globalAlpha = 1; c.translate(x, base - (1 - ease(sink)) * 1.2 * this.scale); const pop = 1 + 0.25 * glow * (s.calm ? 0 : 1); c.scale(size * pop, -size * pop); c.translate(-f.shape.x, -ramp(s.world.land, f.shape.x)); bones(c, f.shape, blend(blend(skin.soil, BONE, s.wake && !s.wake.done ? 0.4 : mix(0.82, 1, dig)), "#ffe45c", glow), dig > 0.5 && row % 2 ? skin.deep : skin.soil); c.restore();
-      if (glow > 0 && dig < 0.5 && f.lit === latest) { c.globalAlpha = Math.min(1, glow * 2) * (1 - dig * 2); c.fillStyle = BONE; c.textAlign = "center"; c.font = `600 16px ${FONT}`; c.fillText(`Generation ${f.record.gen} stopped here`, x, base + 24); c.globalAlpha = 1; }
+      if (glow > 0 && dig < 0.5 && f.lit === latest && base + 30 < bottom) { c.globalAlpha = Math.min(1, glow * 2) * (1 - dig * 2); c.fillStyle = BONE; c.textAlign = "center"; c.font = `600 16px ${FONT}`; c.fillText(`Generation ${f.record.gen} stopped here`, x, base + 24); c.globalAlpha = 1; }
       if (dig > 0.5 && s.hover === i) { c.globalAlpha = 1; c.fillStyle = BONE; c.font = `600 17px ${FONT}`; const text = `${name(f.record.genome)}. Click to race`, room = c.measureText(text).width, right = x + size * 1.2 + room < w - 90; c.textAlign = right ? "left" : "right"; c.fillText(text, right ? x + size * 1.2 : x - size * 1.2, top + tall / 2 + 5); }
       if (s.wake && dig > 0.5) { const body = shape(s.wake.body, i * B.SIZE, f.record.genome); c.save(); c.globalAlpha = dig; c.translate(this.across(body.x - s.wake.body[i * B.SIZE + B.START]!, dig, most), base); c.scale(size, -size); c.translate(-body.x, -ramp(s.world.land, body.x)); if (!(s.wake.done && s.wake.frame >= RACE + flop(s.world))) creature(c, body, f.record.genome, { out: s.wake.out(i), rest: !!s.wake.made[i], time: s.time, id: i }); c.restore(); }
     });
@@ -134,7 +141,7 @@ export class Stage {
   }
 }
 /** How large and how high a star is drawn: lanes at the back are smaller. */
-const lane = (q: Star) => ({ size: 1 - 0.12 * (q.back ?? 0), lift: 0.3 * (q.back ?? 0) });
+const lane = (q: Star, from: number, land: Float64Array) => { const x = from + (q.off ?? 0), size = 1 - 0.12 * (q.back ?? 0), low = ramp(land, from); return { x, size, lift: 0.3 * (q.back ?? 0) + ramp(land, x) - low * size }; };
 /** How hard each muscle of a runner pulls now, from -1 (short) to 1 (long), two for each limb. */
 export function pulls(run: Runners, i: number): number[] {
   const o = i * B.SIZE, g = run.genomes[i]!, t = run.body[o + B.TICK]! / 480, out: number[] = [];

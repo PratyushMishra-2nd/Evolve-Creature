@@ -28,6 +28,6 @@ Films of generation 50 showed that the first rules rewarded leaping and crawling
 | First version | 42 to 47 m | Leaps, with no foot down 26 to 73% of the time |
 | At most 12 frames without a foot down | 23 to 24 m (two seeds) | Low crawling and lunging |
 | The same, with tall bodies and feet under the hips | 27 to 35 m | Starts tall, then sinks into a lunge |
-| The same, and the body must stay 40 cm clear | 18 to 22 m | Upright striding, on every ground but the moon |
+| The same, and the body must stay 40 cm clear | 16 to 22 m | Upright striding, on every ground but the moon |
 
 The last one is in the game. It is slower on paper and far easier to recognise as walking. On the moon creatures still bound, by choice.
