@@ -50,14 +50,14 @@ export function creature(c: CanvasRenderingContext2D, s: Shape, g: Genome, look:
   const [skin, under, behind] = coat(g), line = 0.055; c.lineJoin = "round"; c.lineCap = "round";
   c.strokeStyle = INK; c.lineWidth = line * 2; c.stroke(s.far); c.fillStyle = behind; c.fill(s.far); c.stroke(s.near); c.fillStyle = under; c.fill(s.near);
   c.save(); c.clip(s.near); c.translate(-0.03, 0.055); c.fillStyle = skin; c.fill(s.near); c.translate(0.03, -0.055);
-  if (look.pulls) s.hips.forEach((h, i) => { for (const [k, from] of [h.a, h.b].entries()) spindle(c, from, h.foot, look.pulls![i * 2 + k] ?? 0); }); else marks(c, s, g, under);
+  if (look.pulls) s.hips.forEach((h, i) => { for (const [k, from] of [h.a, h.b].entries()) spindle(c, from, h.foot, look.pulls![i * 2 + k] ?? 0, under); }); else marks(c, s, g, under);
   c.restore();
   c.fillStyle = "#ffffffcc"; for (const p of [s.head, ...s.torso]) { if (p.r < 0.12) continue; c.beginPath(); c.ellipse(p.x - p.r * 0.45, p.y + p.r * 0.5, p.r * 0.2, p.r * 0.1, 0.7, 0, 7); c.fill(); }
   face(c, s, look);
 }
-function spindle(c: CanvasRenderingContext2D, a: P, b: P, pull: number) {
-  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, wide = 0.055 + 0.045 * Math.max(0, -pull), nx = -dy / d * wide * 2, ny = dx / d * wide * 2, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-  c.beginPath(); c.moveTo(a.x, a.y); c.quadraticCurveTo(mx + nx, my + ny, b.x, b.y); c.quadraticCurveTo(mx - nx, my - ny, a.x, a.y); c.fillStyle = pull < -0.05 ? "#ffe45c" : "#0a2a3388"; c.fill();
+function spindle(c: CanvasRenderingContext2D, a: P, b: P, pull: number, rest: string) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, wide = 0.04 + 0.05 * Math.max(0, -pull), nx = -dy / d * wide * 2, ny = dx / d * wide * 2, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  c.beginPath(); c.moveTo(a.x, a.y); c.quadraticCurveTo(mx + nx, my + ny, b.x, b.y); c.quadraticCurveTo(mx - nx, my - ny, a.x, a.y); c.fillStyle = pull < -0.05 ? "#ffe45c" : rest; c.fill();
 }
 /** Spots or stripes, inherited with small changes. */
 function marks(c: CanvasRenderingContext2D, s: Shape, g: Genome, tone: string) {

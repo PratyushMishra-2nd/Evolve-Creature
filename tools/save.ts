@@ -1,0 +1,3 @@
+// Evolves a herd without a browser and writes its save file, for tests: bun tools/save.ts <seed> <generations> [world]
+import { readFileSync } from "node:fs"; import { wasm } from "../src/engine.ts"; import { race } from "../src/evolve.ts"; import { Life } from "../src/life.ts";
+const [seed = "7", gens = "30", at = "meadow"] = process.argv.slice(2), run = await wasm(readFileSync("src/body.wasm")), life = new Life(+seed); if (at !== "meadow") life.move(at); for (let i = 0; i < +gens; i++) await life.step(async (h, w) => race(run, h, w)); await Bun.write(`dist/save-${seed}-${at}.json`, life.save()); console.log(life.best!.score);

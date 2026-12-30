@@ -37,7 +37,7 @@ export function maker(box: HTMLElement, stage: Stage, life: Life, run: Run, from
   };
   box.oninput = () => { const p = parts()[chosen]!, b = boxOf(chosen); p.r = grid(b[4] + (b[5] - b[4]) * +size.value / 100); g.rate = grid(LIMITS.rate[0] + (LIMITS.rate[1] - LIMITS.rate[0]) * +beat.value / 100); g.hue = grid((+hue.value + 0.5) / COATS.length); const at = document.activeElement; el("[data-make=try]").textContent = "Try it"; measure(); (at as HTMLElement | null)?.focus?.(); };
   // The body stands still in the middle of the window, large enough to grab.
-  const zoom = () => Math.min(stage.w / 5, stage.h * 0.6 / 2.7), middle = () => stage.w < 640 ? 0.5 : 0.56, floor = () => stage.ground(0);
+  const zoom = () => Math.min(stage.w / (stage.w < 640 ? 3.2 : 5), stage.ground(0) / 2.9), middle = () => stage.w < 640 ? 0.5 : 0.56, floor = () => stage.ground(0);
   const spot = (p: Part) => ({ x: stage.w * middle() + p.x * zoom(), y: floor() - (p.y + shift) * zoom() }), place = (e: PointerEvent) => ({ x: (e.clientX - stage.w * middle()) / zoom(), y: (floor() - e.clientY) / zoom() - shift });
   const find = (e: PointerEvent) => { let best = -1, gap = 34; parts().forEach((p, i) => { const q = spot(p), d = Math.hypot(q.x - e.clientX, q.y - e.clientY); if (d < Math.max(gap, 0)) { gap = d; best = i; } }); return best; };
   box.hidden = false; measure();
@@ -45,9 +45,9 @@ export function maker(box: HTMLElement, stage: Stage, life: Life, run: Run, from
     down(e) { if (trying) return; held = find(e); if (held >= 0) { chosen = held; stage.canvas.setPointerCapture(e.pointerId); words(); } },
     move(e) { stage.canvas.style.cursor = trying ? "" : held >= 0 ? "grabbing" : find(e) >= 0 ? "grab" : ""; if (held < 0) return; const p = parts()[held]!, q = place(e), b = boxOf(held); p.x = grid(clamp(q.x, b[0], b[1])); p.y = grid(clamp(q.y, b[2], b[3])); },
     up() { if (held >= 0) { held = -1; measure(); } },
-    stop() { box.hidden = true; box.onclick = box.oninput = null; stage.canvas.style.cursor = ""; },
+    stop() { stage.low = 0; box.hidden = true; box.onclick = box.oninput = null; stage.canvas.style.cursor = ""; },
     frame(dt, s) {
-      s.dig = 0; if (trying) { owed += dt * 60; while (owed >= 1) { owed--; if (trying.frame < 1100) trying.step(); } s.cast = trying; s.stars = [{ i: 0, label: name(g) }]; s.crowd = false; const x = trying.body[B.HEAD + B.NODE]!; stage.follow(s, dt, x, stage.zoom); stage.draw(s); el("#walks").textContent = `${Math.max(0, trying.score(0)).toFixed(1)} m`; return; }
+      s.dig = 0; stage.low = stage.w < 640 ? stage.h - box.offsetHeight - 40 : 0; if (trying) { owed += dt * 60; while (owed >= 1) { owed--; if (trying.frame < 1100) trying.step(); } s.cast = trying; s.stars = [{ i: 0, label: name(g) }]; s.crowd = false; const x = trying.body[B.HEAD + B.NODE]!; stage.follow(s, dt, x, stage.zoom); stage.draw(s); el("#walks").textContent = `${Math.max(0, trying.score(0)).toFixed(1)} m`; return; }
       s.cast = null; s.stars = []; stage.cut(START); stage.draw(s); const { c } = stage, k = zoom(), body = lay([g], life.world).body; shift = Math.max(...parts().map(p => ramp(life.world.land, START + p.x) + p.r - p.y));
       c.save(); c.translate(stage.w * middle(), floor()); c.scale(k, -k); c.translate(-START, 0); creature(c, shape(body, 0, g), g, { out: false, time: s.time, id: 0, pulls: Array(10).fill(0) }); c.restore();
       parts().forEach((p, i) => { const q = spot(p); c.beginPath(); c.arc(q.x, q.y, 9, 0, 7); c.fillStyle = i === chosen ? "#ffe45c" : "#fff"; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke(); });

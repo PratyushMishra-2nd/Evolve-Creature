@@ -4,7 +4,8 @@ import { BONE, INK, bones, coat, creature, shape, type Shape } from "./draw.ts";
 import { Crowd } from "./crowd.ts";
 import type { Genome } from "./genome.ts";
 import { START } from "./genome.ts";
-import type { Record, Runners, Story } from "./life.ts";
+import { RACE } from "./evolve.ts";
+import { flop, type Record, type Runners, type Story } from "./life.ts";
 import { name } from "./names.ts";
 import { ramp, type World } from "./worlds.ts";
 
@@ -14,14 +15,14 @@ export const SKINS: { [id: string]: Skin } = {
   hills: { sky: "#ff9d86", sun: "#ffb7a3", far: "#fb8c75", near: "#f27a64", crowd: "#d2604d", turf: "#ffd23f", soil: "#4b2350", deep: "#3f1c45" },
   steps: { sky: "#9be0c8", sun: "#bdeedd", far: "#86d3b9", near: "#70c5a9", crowd: "#4fa78b", turf: "#ff7a4d", soil: "#233a66", deep: "#1c3059" },
   ice: { sky: "#d5ecf7", sun: "#eef8fd", far: "#bfe0f0", near: "#a8d3e8", crowd: "#83b6d1", turf: "#ffffff", soil: "#1d5a86", deep: "#174c74" },
-  moon: { sky: "#b3b1dd", sun: "#fdf6e0", far: "#a19fd0", near: "#8f8dc2", crowd: "#7371aa", turf: "#f4ead2", soil: "#38335f", deep: "#2e2a52" },
+  moon: { sky: "#b3b1dd", sun: "#fdf6e0", far: "#a19fd0", near: "#8f8dc2", crowd: "#8583bc", turf: "#f4ead2", soil: "#38335f", deep: "#2e2a52" },
 };
 /** A runner drawn in full, with a name. */
 export interface Star { i: number; label: string }
 export interface Fossil { record: Record; story: Story; shape: Shape; /** When it last lit up. */ lit: number; /** When it was laid down. */ born: number }
 export interface Scene {
   time: number; world: World; cast: Runners | null; stars: Star[]; crowd: boolean; picked: number; fossils: Fossil[]; /** 0 is the race, 1 is the dig. */ dig: number;
-  wake: Runners | null; hover: number; calm: boolean; wide: number; dust: { x: number; y: number; age: number; size: number }[]; still: boolean;
+  wake: Runners | null; hover: number; calm: boolean; dust: { x: number; y: number; age: number; size: number }[]; /** The creature maker is open: no bones and no metres. */ still: boolean;
 }
 const FONT = "\"Schibsted Grotesk Variable\", system-ui, sans-serif", ease = (t: number) => t * t * (3 - 2 * t), mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -36,7 +37,9 @@ export class Stage {
   /** Moves the camera towards the leader. */
   follow(s: Scene, dt: number, to: number, scale: number) { const k = s.calm ? 1 : 1 - Math.pow(0.02, dt); this.scale += (scale - this.scale) * (s.calm ? 1 : 1 - Math.pow(0.12, dt)); const view = this.w / this.scale, want = Math.max(START - Math.min(3, view * 0.3), to - view * 0.6); this.x += (want - this.x) * k; }
   cut(to: number) { this.scale = this.zoom; const view = this.w / this.scale; this.x = Math.max(START - Math.min(3, view * 0.3), to - view * 0.6); }
-  ground(dig: number) { return mix(this.h * 0.64, Math.max(120, this.h * 0.2), ease(dig)); }
+  /** Where the ground is when a panel covers the bottom of a narrow window. */
+  low = 0;
+  ground(dig: number) { return mix(this.low || this.h * 0.64, Math.max(120, this.h * 0.2), ease(dig)); }
 
   draw(s: Scene) {
     const { c, w, h } = this, skin = SKINS[s.world.id]!, dig = ease(s.dig), line = this.ground(s.dig); this.spots = []; this.rows = [];
@@ -53,7 +56,7 @@ export class Stage {
       const off = this.x * this.scale * part; c.fillStyle = tone; c.beginPath(); c.moveTo(0, line);
       for (let k = Math.floor(off / long) - 1; k * long - off < w + long; k++) {
         const x = k * long - off, up = this.h * tall * (0.55 + ((k * 7919 + seed * 31) % 97 + 97) % 97 / 200);
-        if (kind === "steps") { c.lineTo(x, line - up); c.lineTo(x + long, line - up); } else if (kind === "ice") { c.lineTo(x, line - up * 0.25); c.lineTo(x + long * 0.35, line - up * 1.15); c.lineTo(x + long * 0.55, line - up * 0.6); c.lineTo(x + long * 0.72, line - up * 0.85); } else { c.lineTo(x, line - up * 0.35); c.bezierCurveTo(x + long * 0.3, line - up * 1.5, x + long * 0.7, line - up * 1.5, x + long, line - up * 0.35); }
+        if (kind === "steps") { c.lineTo(x, line - up); c.lineTo(x + long, line - up); } else if (kind === "ice") { c.lineTo(x, line - this.h * tall * 0.2); c.lineTo(x + long * 0.35, line - up * 1.15); c.lineTo(x + long * 0.55, line - up * 0.6); c.lineTo(x + long * 0.72, line - up * 0.85); } else { const low = this.h * tall * 0.24; c.lineTo(x, line - low); c.bezierCurveTo(x + long * 0.3, line - up * 1.5, x + long * 0.7, line - up * 1.5, x + long, line - low); }
       }
       c.lineTo(w + long, line); c.closePath(); c.fill();
     }
@@ -63,7 +66,7 @@ export class Stage {
 
   private race(s: Scene, skin: Skin, line: number, dig: number) {
     const { c, w } = this, k = this.scale, land = s.world.land, left = this.x, right = left + w / k; c.save(); c.globalAlpha = 1 - dig; c.translate(-left * k, line); c.scale(k, -k);
-    if (s.cast && s.crowd && !(s.calm && s.still)) {
+    if (s.cast && s.crowd) {
       const stars = new Set(s.stars.map(q => q.i)), b = s.cast.body, d = this.canvas.width / w; this.crowd.start(left);
       s.cast.genomes.forEach((g, i) => { const o = i * B.SIZE, x = b[o + B.HEAD + B.NODE]!; if (stars.has(i) || x < left - 2 || x > right + 2) return; const lane = (i * 7 % 9) * 0.05 + 0.03; this.crowd.body(b, o, g, lane); this.spots.push({ i, x: (x - left) * k, y: line - (b[o + B.HEAD + B.NODE + 1]! + lane) * k, r: 0.5 * k }); });
       const pic = this.crowd.draw(this.canvas.width, this.canvas.height, k * d, line * d, skin.crowd); if (pic) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(pic, 0, 0); c.restore(); }
@@ -96,10 +99,10 @@ export class Stage {
     c.fillStyle = skin.soil; c.fillRect(0, line + (dig < 0.98 ? 0.4 * this.scale * (1 - dig) : 0), w, h); if (dig > 0) { c.globalAlpha = dig; c.fillStyle = skin.soil; c.fillRect(0, line, w, h); c.fillStyle = skin.turf; c.fillRect(0, line, w, 12); c.globalAlpha = 1; }
     // Metres, cut into the turf.
     c.textAlign = "center"; c.font = `600 13px ${FONT}`; c.fillStyle = BONE;
-    if (dig < 0.5) { c.globalAlpha = 1 - dig * 2; const every = this.scale > 40 ? 5 : 10; for (let m = 0; m < 400; m += every) { const x = (START + m - this.x) * this.scale; if (x < -30) continue; if (x > w + 30) break; c.fillRect(x - 1, line + 0.2 * this.scale, 2, 9); c.fillText(m ? `${m} m` : "Start", x, line + 0.2 * this.scale + 25); } c.globalAlpha = 1; }
+    if (dig < 0.5 && !(s.still && !s.cast)) { c.globalAlpha = 1 - dig * 2; const every = this.scale > 40 ? 5 : 10; for (let m = 0; m < 400; m += every) { const x = (START + m - this.x) * this.scale; if (x < -30) continue; if (x > w + 30) break; c.fillRect(x - 1, line + 0.2 * this.scale, 2, 9); c.fillText(m ? `${m} m` : "Start", x, line + 0.2 * this.scale + 25); } c.globalAlpha = 1; }
     const live = line + 0.55 * this.scale;
-    s.fossils.forEach((f, i) => {
-      const row = n - 1 - i, top = line + 14 + row * tall, base = mix(live + 0.8 * this.scale, top + tall - 5, dig), size = mix(this.scale * 0.55, Math.min(this.scale * 0.6, tall / 2.05), dig), x = this.across(f.story.rest, dig, most), tone = coat(f.record.genome)[0], glow = Math.max(0, 1 - (s.time - f.lit) / 1.4), age = s.time - f.born, sink = s.calm ? 1 : Math.min(1, age / 0.7);
+    if (!s.still) s.fossils.forEach((f, i) => {
+      const row = n - 1 - i, top = line + 14 + row * tall, base = mix(live + 0.8 * this.scale, top + tall - 5, dig), size = mix(this.scale * 0.55, Math.min(this.scale * 0.6, tall / 2.05), dig), x = this.across(f.story.rest, dig, most), tone = blend(coat(f.record.genome)[0], "#ffffff", 0.3), glow = Math.max(0, 1 - (s.time - f.lit) / 1.4), age = s.time - f.born, sink = s.calm ? 1 : Math.min(1, age / 0.7);
       if (dig > 0) {
         this.rows[i] = { top, bottom: top + tall }; c.globalAlpha = dig; if (row % 2) { c.fillStyle = skin.deep; c.fillRect(0, top, w, tall); } if (s.hover === i) { c.fillStyle = "#ffffff18"; c.fillRect(0, top, w, tall); }
         // Its footprints.
@@ -111,7 +114,7 @@ export class Stage {
       c.save(); c.globalAlpha = 1; c.translate(x, base - (1 - ease(sink)) * 1.2 * this.scale); const pop = 1 + 0.25 * glow * (s.calm ? 0 : 1); c.scale(size * pop, -size * pop); c.translate(-f.shape.x, -ramp(s.world.land, f.shape.x)); bones(c, f.shape, blend(blend(skin.soil, BONE, s.wake && !s.wake.done ? 0.4 : mix(0.82, 1, dig)), "#ffe45c", glow), dig > 0.5 && row % 2 ? skin.deep : skin.soil); c.restore();
       if (glow > 0 && dig < 0.5) { c.globalAlpha = Math.min(1, glow * 2) * (1 - dig * 2); c.fillStyle = BONE; c.textAlign = "center"; c.font = `600 14px ${FONT}`; c.fillText(`Generation ${f.record.gen} stopped here`, x, base + 24); c.globalAlpha = 1; }
       if (dig > 0.5 && s.hover === i) { c.globalAlpha = 1; c.fillStyle = BONE; c.font = `600 14px ${FONT}`; const text = `${name(f.record.genome)}. Click to race`, room = c.measureText(text).width, right = x + size * 1.2 + room < w - 90; c.textAlign = right ? "left" : "right"; c.fillText(text, right ? x + size * 1.2 : x - size * 1.2, top + tall / 2 + 5); }
-      if (s.wake && dig > 0.5) { const body = shape(s.wake.body, i * B.SIZE, f.record.genome); c.save(); c.globalAlpha = dig; c.translate(this.across(body.x - s.wake.body[i * B.SIZE + B.START]!, dig, most), base); c.scale(size, -size); c.translate(-body.x, -ramp(s.world.land, body.x)); if (!(s.wake.done && s.wake.frame > 1100)) creature(c, body, f.record.genome, { out: s.wake.out(i), rest: !!s.wake.made[i], time: s.time, id: i }); c.restore(); }
+      if (s.wake && dig > 0.5) { const body = shape(s.wake.body, i * B.SIZE, f.record.genome); c.save(); c.globalAlpha = dig; c.translate(this.across(body.x - s.wake.body[i * B.SIZE + B.START]!, dig, most), base); c.scale(size, -size); c.translate(-body.x, -ramp(s.world.land, body.x)); if (!(s.wake.done && s.wake.frame >= RACE + flop(s.world))) creature(c, body, f.record.genome, { out: s.wake.out(i), rest: !!s.wake.made[i], time: s.time, id: i }); c.restore(); }
     });
     if (dig > 0.5) { c.globalAlpha = (dig - 0.5) * 2; c.fillStyle = INK; c.font = `600 14px ${FONT}`; c.textAlign = "left"; c.fillText("Generation", 18, line - 10); c.textAlign = "right"; c.fillText("Distance", w - 18, line - 10); c.globalAlpha = 1; }
   }

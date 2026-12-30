@@ -57,12 +57,13 @@ export class Runners {
     }
   }
 }
-export const FLOP = 150;
+/** How long a body gets to come to rest after the bell. Things fall slowly on the moon. */
+export const flop = (w: World) => w.gravity < 5 ? 420 : 150;
 /** Where a champion trod and how it came to lie. `body` is its last pose; footprints are [metres from the start, foot size]. */
 export interface Story { body: Float64Array; prints: [number, number][]; rest: number }
 export function story(r: Record, w: World, run: Run = ts): Story {
   const one = new Runners([r.genome], w, run), b = one.body, first = 1 + r.genome.torso.length, feet = r.genome.legs.length, down = Array(feet).fill(true), prints: [number, number][] = [];
-  for (let f = 0; f < RACE + FLOP; f++) { one.step(); if (f < 60 || f >= RACE) continue; for (let i = 0; i < feet; i++) { const k = B.HEAD + (first + i) * B.NODE, on = b[k + B.PUSH]! > 0; if (on && !down[i]) prints.push([b[k]! - b[B.START]!, b[k + B.R]!]); down[i] = on; } }
+  for (let f = 0; f < RACE + flop(w); f++) { one.step(); if (f < 60 || f >= RACE) continue; for (let i = 0; i < feet; i++) { const k = B.HEAD + (first + i) * B.NODE, on = b[k + B.PUSH]! > 0; if (on && !down[i]) prints.push([b[k]! - b[B.START]!, b[k + B.R]!]); down[i] = on; } }
   let x = 0; for (let i = 0; i < r.genome.torso.length; i++) x += b[B.HEAD + (1 + i) * B.NODE]! / r.genome.torso.length;
   return { body: b, prints, rest: x - b[B.START]! };
 }
