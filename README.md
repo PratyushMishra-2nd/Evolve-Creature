@@ -8,6 +8,10 @@ The physics is written in [Blood](https://github.com/anomalyco/blood). Everythin
 
 <img src="docs/walk.webp" width="900" alt="Generation 1 stumbles two and a half metres and faints. Then generation 69 strides past 15 metres, over the bones of earlier champions">
 
+### [▶ Play it in your browser](https://pratyushmishra-2nd.github.io/Evolve-Creature/)
+
+Best on a laptop. Nothing to install.
+
 </div>
 
 Nobody tells them how to walk. The ones that get the farthest have children, the children are a little different, and the race starts again. In this run, generation 1 falls over after 2.5 metres. By generation 69, the record is 24.8.
@@ -40,7 +44,7 @@ Press **Wake the dead** and the champions get up and race again, each in its own
 
 The same seed always grows the same creatures, so you can send a friend a number and they meet the same families.
 
-## Try it
+## Build it yourself
 
 You need [Bun](https://bun.sh).
 
