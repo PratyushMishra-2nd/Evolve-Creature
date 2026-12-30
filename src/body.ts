@@ -5,8 +5,9 @@ export const MAX_NODES = 10, MAX_LINKS = 20;
 export const HEAD = 8, NODE = 10, LINK = 8, LINKS_AT = HEAD + MAX_NODES * NODE, SIZE = LINKS_AT + MAX_LINKS * LINK;
 /** Bytes per creature in the wiring: node count, link count, then two node numbers per link. */
 export const WIRE = 2 + MAX_LINKS * 2;
-/** Head slots. FELL is 1 once the creature has fainted; SCORE stops changing then. */
-export const TICK = 0, RATE = 1, FELL = 2, START = 3, SCORE = 4;
+/** Head slots. FELL is 1 once the creature has fainted; SCORE stops changing then.
+ *  Feet are the FEET nodes from node FOOT on. AIR counts the frames since a foot last touched the ground. */
+export const TICK = 0, RATE = 1, FELL = 2, START = 3, SCORE = 4, FOOT = 5, FEET = 6, AIR = 7;
 /** Node slots. PUSH is how hard the ground pressed in the last substep. */
 export const X = 0, Y = 1, PX = 2, PY = 3, VX = 4, VY = 5, W = 6, R = 7, GRIP = 8, PUSH = 9;
 /** Link slots. ON and OFF are 1/duty and 1/(1-duty); GAIN is 1/(wa+wb+compliance/h^2); CAP is force*h^2. */
@@ -17,13 +18,13 @@ export const SETTLE = 1, TOP_SPEED = 30;
 
 /** Rules: substeps per 1/60 s, gravity, share of speed the air takes per second, and whether a creature faints when its head
  *  touches the ground or drops below the middle of its body. */
-export interface Rules { substeps: number; gravity: number; drag: number; headRule: number }
+export interface Rules { substeps: number; gravity: number; drag: number; headRule: number; /** Frames without a foot on the ground before a creature faints, as in race walking. 0 allows any leap. */ air: number; /** How near the ground, in metres, the torso may come before a creature faints. Below 0 it may lie down. */ belly: number }
 
 /** Moves creatures `from`..`to` on by `frames` sixtieths of a second. With `stop`, fainted creatures are skipped. */
-export function run(b: Float64Array, wire: Uint8Array, land: Float64Array, from: number, to: number, frames: number, substeps: number, gravity: number, drag: number, headRule: number, stop: number): void {
+export function run(b: Float64Array, wire: Uint8Array, land: Float64Array, from: number, to: number, frames: number, substeps: number, gravity: number, drag: number, headRule: number, air: number, belly: number, stop: number): void {
   const h = 1 / (60 * substeps), inv = 1 / h, fall = gravity * h, keep = 1 - drag * h, last = land.length / CELL - 1, far = TOP_SPEED * h;
   for (let c = from; c < to; c++) {
-    const o = c * SIZE, w = c * WIRE, nodes = wire[w]!, links = wire[w + 1]!, nEnd = o + HEAD + nodes * NODE, rate = b[o + RATE]!;
+    const o = c * SIZE, w = c * WIRE, nodes = wire[w]!, links = wire[w + 1]!, nEnd = o + HEAD + nodes * NODE, legs = o + HEAD + b[o + FOOT]! * NODE, rate = b[o + RATE]!;
     for (let f = 0; f < frames; f++) {
       if (stop !== 0 && b[o + FELL]! !== 0) break;
       let tick = b[o + TICK]!, hit = 0;
@@ -50,6 +51,7 @@ export function run(b: Float64Array, wire: Uint8Array, land: Float64Array, from:
           let x = b[n]!, y = b[n + Y]!; const px = b[n + PX]!, py = b[n + PY]!;
           const at = x * CELLS_PER_M, cell = at > 0 ? (at < last ? Math.floor(at) : last) : 0, g = cell * CELL, nx = land[g + 2]!, ny = land[g + 3]!;
           const push = b[n + R]! - (y - (land[g]! + land[g + 1]! * (x - cell * (1 / CELLS_PER_M)))) * ny;
+          if (push > -belly && n > o + HEAD && n < legs) hit = 1;
           if (push > 0) {
             x += nx * push; y += ny * push;
             const slip = (x - px) * ny - (y - py) * nx, most = push * b[n + GRIP]!, stopIt = slip > most ? most : slip < -most ? -most : slip;
@@ -68,6 +70,9 @@ export function run(b: Float64Array, wire: Uint8Array, land: Float64Array, from:
       let sum = 0, high = 0;
       for (let n = o + HEAD; n < nEnd; n += NODE) { sum += b[n]!; high += b[n + Y]!; }
       if (b[o + HEAD + Y]! * nodes < high) hit = 1;
+      const feet = legs + b[o + FEET]! * NODE; let off = b[o + AIR]! + 1;
+      for (let n = legs; n < feet; n += NODE) if (b[n + PUSH]! > 0) off = 0;
+      b[o + AIR] = off; if (air !== 0 && off > air) hit = 1;
       const x = sum / nodes;
       if (tick * h <= SETTLE) b[o + START] = x;
       else if (b[o + FELL]! === 0) { if (hit !== 0 && headRule !== 0) b[o + FELL] = 1; b[o + SCORE] = x - b[o + START]!; }

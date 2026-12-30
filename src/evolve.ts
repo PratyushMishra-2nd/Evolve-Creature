@@ -6,7 +6,7 @@ import type { World } from "./worlds.ts";
 /** Changing SUBSTEPS or RACE would change how every saved creature walks. */
 export const SUBSTEPS = 8, REST = 60, RACE = 960;
 export const HERD = 400, ELITE = 4, PARENTS = 80, PER_FAMILY = 20, MUTATION = { rate: 0.15, size: 0.2, shape: 0.4 };
-export const rules = (w: World): B.Rules => ({ substeps: SUBSTEPS, gravity: w.gravity, drag: w.drag, headRule: 1 });
+export const rules = (w: World): B.Rules => ({ substeps: SUBSTEPS, gravity: w.gravity, drag: w.drag, headRule: 1, air: w.air, belly: w.belly });
 export const lay = (g: Genome[], w: World) => pack(g, w.land, SUBSTEPS, w.grip);
 /** How far each creature walks in one race, in metres. */
 export function race(run: Run, genomes: Genome[], w: World): number[] { const h = lay(genomes, w); run(h, w.land, 0, h.count, RACE, rules(w), true); return genomes.map((_, i) => h.body[i * B.SIZE + B.SCORE]!); }

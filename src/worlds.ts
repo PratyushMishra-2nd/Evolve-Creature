@@ -1,6 +1,6 @@
 // The places a herd can live. Heights come from whole-number randomness, so every browser builds the same hills.
 import * as B from "./body.ts";
-export interface World { id: string; name: string; land: Float64Array; gravity: number; drag: number; grip: number }
+export interface World { id: string; name: string; land: Float64Array; gravity: number; drag: number; grip: number; /** Frames a creature may spend with no foot on the ground. 0 is no limit. */ air: number; /** How near the ground the torso may come, in metres, before a creature faints. */ belly: number }
 const CELLS = 2000;
 /** Turns heights, one every 1/4 m, into what the physics reads. */
 export function ground(heights: number[]): Float64Array {
@@ -16,10 +16,10 @@ function bumps(seed: number, long: number, tall: number) { const r = dice(seed),
 function stairs(seed: number, wide: number, tall: number) { const r = dice(seed), h: number[] = []; let v = 0; for (let i = 0; i < CELLS; i++) { if (i > 56 && i % wide === 0) v = Math.floor(r() * 4) / 3 * tall; h.push(v); } return ground(h); }
 const flat = ground(Array(CELLS).fill(0));
 export const WORLDS: World[] = [
-  { id: "meadow", name: "Meadow", land: flat, gravity: 9.81, drag: 0.1, grip: 1 },
-  { id: "hills", name: "Hills", land: bumps(11, 12, 0.7), gravity: 9.81, drag: 0.1, grip: 1 },
-  { id: "steps", name: "Steps", land: stairs(5, 7, 0.27), gravity: 9.81, drag: 0.1, grip: 1 },
-  { id: "ice", name: "Ice", land: flat, gravity: 9.81, drag: 0.1, grip: 0.15 },
-  { id: "moon", name: "Moon", land: bumps(29, 20, 0.5), gravity: 1.62, drag: 0, grip: 1 },
+  { id: "meadow", name: "Meadow", land: flat, gravity: 9.81, drag: 0.1, grip: 1, air: 12, belly: 0.4 },
+  { id: "hills", name: "Hills", land: bumps(11, 12, 0.7), gravity: 9.81, drag: 0.1, grip: 1, air: 12, belly: 0.4 },
+  { id: "steps", name: "Steps", land: stairs(5, 7, 0.27), gravity: 9.81, drag: 0.1, grip: 1, air: 12, belly: 0.4 },
+  { id: "ice", name: "Ice", land: flat, gravity: 9.81, drag: 0.1, grip: 0.15, air: 12, belly: 0.4 },
+  { id: "moon", name: "Moon", land: bumps(29, 20, 0.5), gravity: 1.62, drag: 0, grip: 1, air: 0, belly: 0.4 },
 ];
 export const world = (id: string) => WORLDS.find(w => w.id === id) ?? WORLDS[0]!;

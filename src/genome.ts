@@ -23,7 +23,7 @@ export function mix(a: number, b: number, c: number) { let h = Math.imul(a ^ 0x9
 /** What a body may be. The council's report on cheats (council/2-speed.md) explains the muscle and grip limits. */
 export const LIMITS: { -readonly [k in "amp" | "force" | "muscle" | "bone" | "heavy" | "belly"]: number } & Record<"rate" | "grip" | "legs" | "torso", readonly [number, number]> = { belly: 2, amp: 0.25, rate: [0.4, 1.2], grip: [0.5, 1.2], legs: [2, 4], torso: [3, 4], force: 6, muscle: 1e-4, bone: 2e-6, heavy: 100 };
 type Box = readonly [xLo: number, xHi: number, yLo: number, yHi: number, rLo: number, rHi: number];
-const TORSO: Box = [-0.75, 0.6, 0.75, 1.3, 0.13, 0.26], HEAD: Box = [0.1, 1.1, 1.2, 2, 0.14, 0.22], FOOT: Box = [-1, 1, 0, 0.45, 0.08, 0.14], TAIL: Box = [-1.6, -0.6, 0.6, 1.7, 0.08, 0.13];
+const TORSO: Box = [-0.6, 0.6, 1.15, 1.6, 0.13, 0.22], HEAD: Box = [0.2, 1, 1.6, 2.2, 0.14, 0.2], FOOT: Box = [-0.6, 0.6, 0, 0.1, 0.09, 0.14], TAIL: Box = [-1.4, -0.7, 1.1, 1.9, 0.07, 0.11];
 export const BOXES = { torso: TORSO, head: HEAD, foot: FOOT, tail: TAIL };
 const clamp = (v: number, lo: number, hi: number) => v < lo ? lo : v > hi ? hi : v;
 /** Keeps numbers short, so a creature fits in a small code and comes back exactly the same. */
@@ -84,7 +84,7 @@ export const START = 10;
 export function pack(genomes: Genome[], land: Float64Array, substeps: number, grip = 1): Herd {
   const body = new Float64Array(genomes.length * B.SIZE), wire = new Uint8Array(genomes.length * B.WIRE), h2 = 1 / (3600 * substeps * substeps);
   genomes.forEach((g, c) => {
-    const { parts, links } = build(g), o = c * B.SIZE, w = c * B.WIRE; wire[w] = parts.length; wire[w + 1] = links.length; body[o + B.RATE] = g.rate;
+    const { parts, links } = build(g), o = c * B.SIZE, w = c * B.WIRE; wire[w] = parts.length; wire[w + 1] = links.length; body[o + B.RATE] = g.rate; body[o + B.FOOT] = 1 + g.torso.length; body[o + B.FEET] = g.legs.length;
     if (parts.length > B.MAX_NODES || links.length > B.MAX_LINKS) throw new Error("This body has too many parts");
     let lift = -1e9;
     for (const p of parts) { const v = ramp(land, START + p.x) + p.r - p.y; if (v > lift) lift = v; }

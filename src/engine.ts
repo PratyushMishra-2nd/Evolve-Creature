@@ -2,7 +2,7 @@
 import { run, type Rules } from "./body.ts";
 import type { Herd } from "./genome.ts";
 export type Run = (herd: Herd, land: Float64Array, from: number, to: number, frames: number, rules: Rules, stop: boolean) => void;
-export const ts: Run = (h, land, from, to, frames, r, stop) => run(h.body, h.wire, land, from, to, frames, r.substeps, r.gravity, r.drag, r.headRule, stop ? 1 : 0);
+export const ts: Run = (h, land, from, to, frames, r, stop) => run(h.body, h.wire, land, from, to, frames, r.substeps, r.gravity, r.drag, r.headRule, r.air, r.belly, stop ? 1 : 0);
 /** Copies the herd in and out on each call, which costs far less than one frame of physics. */
 export async function wasm(bytes: Uint8Array): Promise<Run> {
   const x = new WebAssembly.Instance(await WebAssembly.compile(bytes as BufferSource), {}).exports as Record<string, any>, spots = [0, 0, 0], sizes = [0, 0, 0];
@@ -11,7 +11,7 @@ export async function wasm(bytes: Uint8Array): Promise<Run> {
     const data = [h.body, h.wire, land], raw = (d: Float64Array | Uint8Array) => new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
     data.forEach((d, i) => { if (sizes[i]! < d.byteLength) { if (spots[i]) x.blood_free(spots[i], sizes[i]); spots[i] = x.blood_alloc(d.byteLength, 16) >>> 0; sizes[i] = d.byteLength; } });
     data.forEach((d, i) => new Uint8Array(x.memory.buffer).set(raw(d), spots[i]!));
-    x.ev_run(...data.flatMap((d, i) => [spots[i]!, d.length]), from, to, frames, r.substeps, r.gravity, r.drag, r.headRule, stop ? 1 : 0);
+    x.ev_run(...data.flatMap((d, i) => [spots[i]!, d.length]), from, to, frames, r.substeps, r.gravity, r.drag, r.headRule, r.air, r.belly, stop ? 1 : 0);
     raw(h.body).set(new Uint8Array(x.memory.buffer, spots[0]!, h.body.byteLength));
   };
 }

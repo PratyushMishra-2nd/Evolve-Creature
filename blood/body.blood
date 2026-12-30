@@ -4,7 +4,7 @@ namespace body
 
 /// Moves creatures `from`..`to` on by `frames` sixtieths of a second. With `stop`, fainted creatures are skipped.
 @overflow(wrap)
-@export("ev_run") pub fn run(mut b: [f64], wire: [u8], land: [f64], from: u32, to: u32, frames: u32, substeps: u32, gravity: f64, drag: f64, head_rule: u32, stop: u32) {
+@export("ev_run") pub fn run(mut b: [f64], wire: [u8], land: [f64], from: u32, to: u32, frames: u32, substeps: u32, gravity: f64, drag: f64, head_rule: u32, air: u32, belly: f64, stop: u32) {
     let h = 1.0 / (60 * substeps).to_f64()
     let inv = 1.0 / h
     let fall = gravity * h
@@ -18,6 +18,7 @@ namespace body
         let nodes = wire[w].to_u64()
         let links = wire[w + 1].to_u64()
         let rate = b[o + 1]
+        let foot = b[o + 5].to_u64()
         for _f in 0..frames {
             if stop != 0 && b[o + 2] != 0.0 { break }
             let tick = b[o]
@@ -75,6 +76,7 @@ namespace body
                     let nx = land[g + 2]
                     let ny = land[g + 3]
                     let push = b[n + 7] - (y - (land[g] + land[g + 1] * (x - cell.to_f64() * 0.25))) * ny
+                    if push > -belly && i > 0 && i < foot { hit = true }
                     if push > 0.0 {
                         x = x + nx * push
                         y = y + ny * push
@@ -116,6 +118,11 @@ namespace body
                 high = high + b[o + 9 + i * 10]
             }
             if b[o + 9] * nodes.to_f64() < high { hit = true }
+            // How long since a foot last touched the ground.
+            let off = b[o + 7] + 1.0
+            for i in foot..foot + b[o + 6].to_u64() { if b[o + 17 + i * 10] > 0.0 { off = 0.0 } }
+            b[o + 7] = off
+            if air != 0 && off > air.to_f64() { hit = true }
             let x = sum / nodes.to_f64()
             if tick * h <= 1.0 { b[o + 3] = x } else {
                 if b[o + 2] == 0.0 {
@@ -138,6 +145,6 @@ test "a limp ball falls, lands and stays put" {
     wire[0] = 1
     let land: [f64; 160] = [0.0; 160]
     for i in 0..40 { land[i * 4 + 3] = 1.0 }
-    run(mut b, wire, land, 0, 1, 120, 8, 9.81, 0.0, 0, 0)
+    run(mut b, wire, land, 0, 1, 120, 8, 9.81, 0.0, 0, 0, -1.0, 0)
     assert b[9] > 0.099 && b[9] < 0.101 && b[8] == 5.0
 }
