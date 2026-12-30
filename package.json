@@ -9,6 +9,8 @@
     "bench": "bun build tools/bench.ts --target=node --outfile=dist/bench.mjs && node dist/bench.mjs && bun dist/bench.mjs"
   },
   "devDependencies": {
+    "@fontsource-variable/schibsted-grotesk": "^6.0.2",
+    "@fontsource/bagel-fat-one": "^6.0.1",
     "@types/bun": "^1.5.0",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2"

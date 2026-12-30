@@ -1,0 +1,133 @@
+/// The physics of one herd. `src/body.ts` holds the same sums in TypeScript; tests require identical bytes.
+/// Layout: see the constants in `src/body.ts`. Head 8 numbers, 10 nodes of 10, 20 links of 8; wiring 42 bytes.
+namespace body
+
+/// Moves creatures `from`..`to` on by `frames` sixtieths of a second. With `stop`, fainted creatures are skipped.
+@overflow(wrap)
+@export("ev_run") pub fn run(mut b: [f64], wire: [u8], land: [f64], from: u32, to: u32, frames: u32, substeps: u32, gravity: f64, drag: f64, head_rule: u32, stop: u32) {
+    let h = 1.0 / (60 * substeps).to_f64()
+    let inv = 1.0 / h
+    let fall = gravity * h
+    let keep = 1.0 - drag * h
+    let cells: u64 = land.len() / 4 - 1
+    let last = cells.to_f64()
+    let far = 30.0 * h
+    for c in from.to_u64()..to.to_u64() {
+        let o = c * 268
+        let w = c * 42
+        let nodes = wire[w].to_u64()
+        let links = wire[w + 1].to_u64()
+        let rate = b[o + 1]
+        for _f in 0..frames {
+            if stop != 0 && b[o + 2] != 0.0 { break }
+            let tick = b[o]
+            let hit = false
+            for _s in 0..substeps {
+                let t = tick * h
+                let wake = (t - 1.0) * 2.0
+                let ramp: f64 = if wake < 0.0 { 0.0 } else { if wake > 1.0 { 1.0 } else { wake } }
+                tick = tick + 1.0
+                for i in 0..nodes {
+                    let n = o + 8 + i * 10
+                    let vx = b[n + 4] * keep
+                    let vy = (b[n + 5] - fall) * keep
+                    let x = b[n]
+                    let y = b[n + 1]
+                    b[n + 2] = x
+                    b[n + 3] = y
+                    b[n] = x + vx * h
+                    b[n + 1] = y + vy * h
+                }
+                for i in 0..links {
+                    let l = o + 108 + i * 8
+                    let p = o + 8 + wire[w + 2 + i * 2].to_u64() * 10
+                    let q = o + 8 + wire[w + 3 + i * 2].to_u64() * 10
+                    let beat = t * rate + b[l + 2]
+                    let part = beat - beat.floor()
+                    let duty = b[l + 3]
+                    let u: f64 = if part < duty { part * b[l + 4] } else { (part - duty) * b[l + 5] }
+                    let bump = 4.0 * u * (1.0 - u)
+                    let wave: f64 = if part < duty { bump } else { -bump }
+                    let want = b[l] * (1.0 + b[l + 1] * ramp * wave)
+                    let dx = b[q] - b[p]
+                    let dy = b[q + 1] - b[p + 1]
+                    let long = (dx * dx + dy * dy + 0.000000000001).sqrt()
+                    let cap = b[l + 7]
+                    let pull = (long - want) * b[l + 6]
+                    pull = if pull > cap { cap } else { if pull < -cap { -cap } else { pull } }
+                    pull = pull / long
+                    let wp = pull * b[p + 6]
+                    let wq = pull * b[q + 6]
+                    b[p] = b[p] + dx * wp
+                    b[p + 1] = b[p + 1] + dy * wp
+                    b[q] = b[q] - dx * wq
+                    b[q + 1] = b[q + 1] - dy * wq
+                }
+                for i in 0..nodes {
+                    let n = o + 8 + i * 10
+                    let x = b[n]
+                    let y = b[n + 1]
+                    let px = b[n + 2]
+                    let py = b[n + 3]
+                    let at = x * 4.0
+                    let cell: u64 = if at > 0.0 { if at < last { at.to_u64() } else { cells } } else { 0 }
+                    let g = cell * 4
+                    let nx = land[g + 2]
+                    let ny = land[g + 3]
+                    let push = b[n + 7] - (y - (land[g] + land[g + 1] * (x - cell.to_f64() * 0.25))) * ny
+                    if push > 0.0 {
+                        x = x + nx * push
+                        y = y + ny * push
+                        let slip = (x - px) * ny - (y - py) * nx
+                        let most = push * b[n + 8]
+                        let halt: f64 = if slip > most { most } else { if slip < -most { -most } else { slip } }
+                        x = x - ny * halt
+                        y = y + nx * halt
+                        b[n + 9] = push
+                        if i == 0 { hit = true }
+                    } else {
+                        b[n + 9] = 0.0
+                    }
+                    let ex = x - px
+                    let ey = y - py
+                    let mx: f64 = if ex > far { far } else { if ex < -far { -far } else { ex } }
+                    let my: f64 = if ey > far { far } else { if ey < -far { -far } else { ey } }
+                    b[n] = px + mx
+                    b[n + 1] = py + my
+                    b[n + 4] = mx * inv
+                    b[n + 5] = my * inv
+                }
+            }
+            b[o] = tick
+            let sum = 0.0
+            let high = 0.0
+            for i in 0..nodes {
+                sum = sum + b[o + 8 + i * 10]
+                high = high + b[o + 9 + i * 10]
+            }
+            if b[o + 9] * nodes.to_f64() < high { hit = true }
+            let x = sum / nodes.to_f64()
+            if tick * h <= 1.0 { b[o + 3] = x } else {
+                if b[o + 2] == 0.0 {
+                    if hit && head_rule != 0 { b[o + 2] = 1.0 }
+                    b[o + 4] = x - b[o + 3]
+                }
+            }
+        }
+    }
+}
+
+test "a limp ball falls, lands and stays put" {
+    let b: [f64; 268] = [0.0; 268]
+    b[8] = 5.0
+    b[9] = 1.0
+    b[14] = 1.0
+    b[15] = 0.1
+    b[16] = 1.0
+    let wire: [u8; 42] = [0; 42]
+    wire[0] = 1
+    let land: [f64; 160] = [0.0; 160]
+    for i in 0..40 { land[i * 4 + 3] = 1.0 }
+    run(mut b, wire, land, 0, 1, 120, 8, 9.81, 0.0, 0, 0)
+    assert b[9] > 0.099 && b[9] < 0.101 && b[8] == 5.0
+}

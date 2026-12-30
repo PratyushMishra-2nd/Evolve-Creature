@@ -5,6 +5,8 @@
     "": {
       "name": "evolve-creature",
       "devDependencies": {
+        "@fontsource-variable/schibsted-grotesk": "^6.0.2",
+        "@fontsource/bagel-fat-one": "^6.0.1",
         "@types/bun": "^1.5.0",
         "playwright-core": "^1.66.1",
         "typescript": "^7.1.2",
@@ -12,6 +14,10 @@
     },
   },
   "packages": {
+    "@fontsource-variable/schibsted-grotesk": ["@fontsource-variable/schibsted-grotesk@6.0.2", "", {}, "sha512-5KmO9us4Dx7dEb8pBHOodRlphFLa+ga3XvfWsK7JgPV7FzKcnSv3lshrwUg2Oa/p3mSuEo76ik1bVyijwjYuIg=="],
+
+    "@fontsource/bagel-fat-one": ["@fontsource/bagel-fat-one@6.0.1", "", {}, "sha512-xCZfeAQYPfZaJkfEWliBnusmTdk5YRwzoZc55MSagQuAQDxmrDN9qaFQFL0qYiIVEHpLpr1PfuVaAtuSF5zGiQ=="],
+
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 
     "@types/node": ["@types/node@26.6.12", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg=="],
