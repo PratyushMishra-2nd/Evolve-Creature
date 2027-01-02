@@ -10,5 +10,6 @@ try {
   await p.waitForTimeout(3000); await snap("1-walking"); const a = await state(), t = Date.now(); await p.waitForTimeout(3000); const c = await state(); console.log("fps", ((c.frames - a.frames) / (Date.now() - t) * 1000).toFixed(0)); await snap("2-later");
   await p.click("#throw"); await p.waitForTimeout(230); await snap("3-ball-hits"); await p.waitForTimeout(1500); await snap("4-after-ball");
   for (let i = 0; i < 4; i++) { await p.waitForTimeout(700); await p.click("#throw"); await p.waitForTimeout(1500); console.log("throw", i + 2, JSON.stringify(await state())); }
+  await p.click("#next"); await p.waitForTimeout(3600); await snap("6-first-try"); await p.click("#next"); await p.waitForTimeout(4500);
   await p.setViewportSize({ width: 1920, height: 1080 }); await p.waitForTimeout(2500); await snap("5-large");
 } finally { await b.close(); }

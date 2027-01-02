@@ -8,7 +8,7 @@ import { ball, roll } from "./ball.ts";
 import { makeSkin, type Skin } from "./skin.ts";
 import { random } from "../genome.ts";
 declare const ANIMALS: string;
-const animals: Genome[] = (JSON.parse(ANIMALS) as { plan: Genome["plan"]; x: number[]; family: number }[]).map(g => ({ ...g, x: Float64Array.from(g.x) }));
+const animals: (Genome & { first?: boolean })[] = (JSON.parse(ANIMALS) as { plan: Genome["plan"]; x: number[]; family: number; first?: boolean }[]).map(g => ({ ...g, x: Float64Array.from(g.x) }));
 // Settings after # are for taking test pictures.
 const ask = new URLSearchParams(location.hash.slice(1)), num = (k: string, d: number) => ask.has(k) ? +ask.get(k)! : d, still = ask.has("still");
 const canvas = document.getElementById("view") as HTMLCanvasElement, $ = (id: string) => document.getElementById(id)!;
@@ -125,12 +125,12 @@ canvas.addEventListener("pointerdown", e => { held = true; canvas.setPointerCapt
 canvas.addEventListener("pointermove", e => { if (!held) return; side += e.movementX * 0.006; rise = Math.min(1.2, Math.max(-0.02, rise + e.movementY * 0.004)); idle = 0; }); canvas.addEventListener("wheel", e => { away = Math.min(2.4, Math.max(0.3, away * Math.exp(e.deltaY * 0.0008))); e.preventDefault(); }, { passive: false });
 window.addEventListener("keydown", (e: KeyboardEvent) => { if (e.key === "ArrowLeft") side -= 0.1; else if (e.key === "ArrowRight") side += 0.1; else if (e.key === "ArrowUp") rise = Math.min(1.2, rise + 0.05); else if (e.key === "ArrowDown") rise = Math.max(-0.02, rise - 0.05); else return; idle = 0; });
 $("throw").addEventListener("click", toss); window.addEventListener("keydown", e => { if (e.key === "b") toss(); });
-const next = $("next") as HTMLButtonElement; next.addEventListener("click", () => { next.disabled = true; next.textContent = "One moment"; setTimeout(() => { show(which + 1); next.textContent = "Next animal"; next.disabled = false; }, 60); }); if (ask.has("bare")) $("bar").hidden = true; const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const next = $("next") as HTMLButtonElement, name = () => animals[(which + 1) % animals.length]!.first ? "See its first try" : "Next animal"; next.textContent = name(); next.addEventListener("click", () => { next.disabled = true; next.textContent = "One moment"; setTimeout(() => { show(which + 1); next.textContent = name(); next.disabled = false; }, 60); }); if (ask.has("bare")) $("bar").hidden = true; const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const aim = new THREE.Vector3(), sharpAt = new THREE.Vector3();
 function frame(dt: number) {
   const o = B.BODIES, pairs = block[B.NL]! / 2; if (!held) { idle += dt; if (!still && !calm) side += dt * 0.07 * Math.min(1, Math.max(0, idle - 1.5)); }
   toyMesh.position.set(toy.x, toy.y, toy.z); const turnBy = new THREE.Vector3(toy.vz, 0, -toy.vx), fast = turnBy.length(); if (fast > 0.01 && dt > 0) toyMesh.rotateOnWorldAxis(turnBy.divideScalar(fast), fast * dt / toy.r);
-  $("far").textContent = block[B.FELL] ? "It fell. It will try again." : `It has walked ${Math.max(0, block[B.DIST]!).toFixed(0)} metres`;
+  const gone = Math.max(0, block[B.DIST]!), early = animals[which]!.first; $("far").textContent = early ? `Its first try, before it learned. ${block[B.FELL] ? `It fell after ${gone.toFixed(1)} metres` : ""}` : block[B.FELL] ? `It fell after ${gone.toFixed(0)} metres. It will try again` : `It taught itself to walk. ${gone.toFixed(0)} metres so far`;
   skin.update(block, 0, clock); herd.forEach((s, i) => s.update(block, i, clock));
   const g0 = height(ground, block[o]!, block[o + 2]!), k = 1 - Math.exp(-dt * 5); mid.x += (block[o]! - mid.x) * k; mid.z += (block[o + 2]! - mid.z) * k; mid.y += (g0 - mid.y) * (dt > 0 ? k : 1); if (ask.has("t") && still) mid.set(block[o]!, g0, block[o + 2]!);
   const head = o + B.BODY, closer = ask.has("head"), tallBody = (block[head + 1]! - mid.y) + 0.16, portrait = Math.max(1, 1.15 / camera.aspect); aim.set(mid.x + 0.1, mid.y + tallBody * 0.5, mid.z); if (closer) { const k = o + num("head", 1) * B.BODY; aim.set(block[k]! + 0.06, block[k + 1]!, block[k + 2]!); }
