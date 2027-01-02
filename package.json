@@ -12,7 +12,9 @@
     "@fontsource-variable/schibsted-grotesk": "^6.0.2",
     "@fontsource/bagel-fat-one": "^6.0.1",
     "@types/bun": "^1.5.0",
+    "@types/three": "^0.188.0",
     "playwright-core": "^1.66.1",
+    "three": "^0.188.0",
     "typescript": "^7.1.2"
   }
 }
