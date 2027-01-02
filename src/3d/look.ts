@@ -4,6 +4,7 @@ import * as B from "./body.ts";
 import { put, type Genome } from "./genome.ts";
 import { height, land } from "./land.ts";
 import { GRAVITY, SUB } from "./rules.ts";
+import { ball, roll } from "./ball.ts";
 import { makeSkin, type Skin } from "./skin.ts";
 import { random } from "../genome.ts";
 declare const ANIMALS: string;
@@ -106,7 +107,15 @@ let which = num("g", 0) % animals.length, skin: Skin, clock = 0, herd: Skin[] = 
 function show(i: number) { which = (i + animals.length) % animals.length; skin?.object.removeFromParent(); skin?.dispose(); const t = performance.now(); skin = makeSkin(animals[which]!, ask.has("low") ? "herd" : "hero"); console.log(`made in ${Math.round(performance.now() - t)} ms`); scene.add(skin.object); put(block, 0, animals[which]!, ground, 0, 0, 0); mid.set(block[B.BODIES]!, 0, block[B.BODIES + 2]!); }
 const mid = new THREE.Vector3(); show(which);
 if (ask.has("herd")) { skin!.object.removeFromParent(); setShadow(6); const t = performance.now(); herd = Array.from({ length: 24 }, (_, i) => { const s = makeSkin(animals[i % animals.length]!, "herd"); scene.add(s.object); put(block, i, animals[i % animals.length]!, ground, Math.floor(i / 6) * 1.7 - 2.5 + (i % 2) * 0.5, (i % 6) * 1.1 - 2.7, (i * 37 % 10) / 10 - 0.5); return s; }); console.log(`herd of 24 made in ${Math.round(performance.now() - t)} ms`); }
-const tick = () => { B.run(block, ground, 0, Math.max(1, herd.length), SUB, SUB, GRAVITY, 0); clock += 1 / 60; if (!still && block[B.FELL] && !herd.length) { down0 += 1 / 60; if (down0 > 2.5) { down0 = 0; put(block, 0, animals[which]!, ground, 0, 0, 0); mid.set(0, 0, 0); } } }; let down0 = 0;
+// The ball: a real weight, thrown by the visitor from where they stand.
+const toy = ball(), toyMesh = new THREE.Mesh(new THREE.SphereGeometry(toy.r, 40, 28), new THREE.MeshStandardMaterial({ color: 0xa8402a, roughness: 0.78 })); toyMesh.castShadow = toyMesh.receiveShadow = true; scene.add(toyMesh);
+function toss() {
+  const o = B.BODIES, near = new THREE.Vector3(block[o]! - camera.position.x, 0, block[o + 2]! - camera.position.z).normalize(), T = 0.28, SPEED = num("speed", 11);
+  // It starts beside the view and is aimed at where the body will be.
+  toy.x = block[o]! - near.x * T * SPEED; toy.z = block[o + 2]! - near.z * T * SPEED; toy.y = Math.max(block[o + 1]! + 0.25, height(ground, toy.x, toy.z) + toy.r + 0.1);
+  toy.vx = near.x * SPEED + block[o + B.V]!; toy.vz = near.z * SPEED + block[o + B.V + 2]!; toy.vy = (block[o + 1]! + 0.03 - toy.y) / T + 0.5 * GRAVITY * T;
+}
+const tick = () => { for (let i = 0; i < SUB; i++) { B.run(block, ground, 0, Math.max(1, herd.length), 1, SUB, GRAVITY, 0); roll(toy, block, 0, ground, 1 / (60 * SUB), GRAVITY); } clock += 1 / 60; if (!still && block[B.FELL] && !herd.length) { down0 += 1 / 60; if (down0 > 2.5) { down0 = 0; put(block, 0, animals[which]!, ground, 0, 0, 0); mid.set(0, 0, 0); } } }; let down0 = 0;
 for (let i = 0; i < num("t", 0) * 60; i++) { tick(); if (i % 2 === 0) skin!.update(block, 0, clock); }
 if (ask.has("bend")) { /* Test picture: every knee bent as far as it goes. */ const o = B.LEGS; for (let i = 0; i < block[B.NL]!; i++) { const k = B.BODIES + (4 + i * 2) * B.BODY, h = k - B.BODY, knee = B.JOINTS + block[o + i * B.LEG + B.KNEE]! * B.JOINT, s = block[knee + B.HI + 2]! > 0 ? 1 : -1, a = s * num("bend", 2.2) / 2, hq = [...block.subarray(h + 3, h + 7)], q = [0, 0, Math.sin(a), Math.cos(a)], m = [hq[3]! * q[0]! + hq[0]! * q[3]! + hq[1]! * q[2]!, hq[3]! * q[1]! + hq[1]! * q[3]! - hq[0]! * q[2]!, hq[3]! * q[2]! + hq[2]! * q[3]!, hq[3]! * q[3]! - hq[2]! * q[2]!], turn = (q: number[], y: number) => { const [X, Y, Z, W] = q as [number, number, number, number]; return [2 * (X * Y - W * Z) * y, (1 - 2 * (X * X + Z * Z)) * y, 2 * (Y * Z + W * X) * y]; }, p = turn(hq, -block[h + B.HALF + 1]!), d = turn(m, -block[k + B.HALF + 1]!); block.set(m, k + 3); for (let j = 0; j < 3; j++) block[k + j] = block[h + j]! + p[j]! + d[j]!; } }
 
@@ -115,10 +124,13 @@ let side = num("a", 62) * Math.PI / 180, rise = num("e", 5) * Math.PI / 180, awa
 canvas.addEventListener("pointerdown", e => { held = true; canvas.setPointerCapture(e.pointerId); }); canvas.addEventListener("pointerup", () => { held = false; idle = 0; }); canvas.addEventListener("pointercancel", () => { held = false; });
 canvas.addEventListener("pointermove", e => { if (!held) return; side += e.movementX * 0.006; rise = Math.min(1.2, Math.max(-0.02, rise + e.movementY * 0.004)); idle = 0; }); canvas.addEventListener("wheel", e => { away = Math.min(2.4, Math.max(0.3, away * Math.exp(e.deltaY * 0.0008))); e.preventDefault(); }, { passive: false });
 window.addEventListener("keydown", (e: KeyboardEvent) => { if (e.key === "ArrowLeft") side -= 0.1; else if (e.key === "ArrowRight") side += 0.1; else if (e.key === "ArrowUp") rise = Math.min(1.2, rise + 0.05); else if (e.key === "ArrowDown") rise = Math.max(-0.02, rise - 0.05); else return; idle = 0; });
+$("throw").addEventListener("click", toss); window.addEventListener("keydown", e => { if (e.key === "b") toss(); });
 const next = $("next") as HTMLButtonElement; next.addEventListener("click", () => { next.disabled = true; next.textContent = "One moment"; setTimeout(() => { show(which + 1); next.textContent = "Next animal"; next.disabled = false; }, 60); }); if (ask.has("bare")) $("bar").hidden = true; const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const aim = new THREE.Vector3(), sharpAt = new THREE.Vector3();
 function frame(dt: number) {
   const o = B.BODIES, pairs = block[B.NL]! / 2; if (!held) { idle += dt; if (!still && !calm) side += dt * 0.07 * Math.min(1, Math.max(0, idle - 1.5)); }
+  toyMesh.position.set(toy.x, toy.y, toy.z); const turnBy = new THREE.Vector3(toy.vz, 0, -toy.vx), fast = turnBy.length(); if (fast > 0.01 && dt > 0) toyMesh.rotateOnWorldAxis(turnBy.divideScalar(fast), fast * dt / toy.r);
+  $("far").textContent = block[B.FELL] ? "It fell. It will try again." : `It has walked ${Math.max(0, block[B.DIST]!).toFixed(0)} metres`;
   skin.update(block, 0, clock); herd.forEach((s, i) => s.update(block, i, clock));
   const g0 = height(ground, block[o]!, block[o + 2]!), k = 1 - Math.exp(-dt * 5); mid.x += (block[o]! - mid.x) * k; mid.z += (block[o + 2]! - mid.z) * k; mid.y += (g0 - mid.y) * (dt > 0 ? k : 1); if (ask.has("t") && still) mid.set(block[o]!, g0, block[o + 2]!);
   const head = o + B.BODY, closer = ask.has("head"), tallBody = (block[head + 1]! - mid.y) + 0.16, portrait = Math.max(1, 1.15 / camera.aspect); aim.set(mid.x + 0.1, mid.y + tallBody * 0.5, mid.z); if (closer) { const k = o + num("head", 1) * B.BODY; aim.set(block[k]! + 0.06, block[k + 1]!, block[k + 2]!); }
@@ -129,5 +141,5 @@ function frame(dt: number) {
   const u = lens.uniforms; u.src!.value = full.texture; u.deep!.value = full.depthTexture; u.px!.value.set(1 / full.width, 1 / full.height); u.focus!.value = camera.position.distanceTo(closer || herd.length ? aim : sharpAt.set(block[head]!, block[head + 1]!, block[head + 2]!).lerp(aim, 0.3)); u.open!.value = full.height * (herd.length ? 0.008 : 0.026); u.calm!.value = closer ? 0.06 : 0.16; draw(lens, rough); fill.uniforms.src!.value = rough.texture; fill.uniforms.px!.value.copy(u.px!.value); draw(fill, soft);
   let from = soft; glow.forEach((t, i) => { const d = down.uniforms; d.src!.value = from.texture; d.px!.value.set(1 / from.width, 1 / from.height); d.cut!.value = i ? 0 : 0.75; draw(down, t); film.uniforms[`g${i}`]!.value = t.texture; from = t; }); film.uniforms.src!.value = soft.texture; film.uniforms.time!.value = clock; draw(film, null);
 }
-let then = 0, owed = 0, slow = 0, seen = 0; const api = { camera, frame, tick, renderer, meadow, skin: () => skin, scene, done: 0, block }; (window as unknown as { look: typeof api }).look = api;
+let then = 0, owed = 0, slow = 0, seen = 0; const api = { toss, toy, camera, frame, tick, renderer, meadow, skin: () => skin, scene, done: 0, block }; (window as unknown as { look: typeof api }).look = api;
 renderer.setAnimationLoop(now => { const dt = Math.min(0.1, (now - then) / 1000); then = now; if (!still) { owed += dt; while (owed >= 1 / 60) { tick(); owed -= 1 / 60; } } frame(still ? 0 : dt); api.done++; if (!still && !document.hidden && dt < 0.1) { slow += dt; if (++seen === 90) { if (slow / 90 > 0.021 && sharp > 0.5) { sharp *= 0.82; resize(); } slow = seen = 0; } } });

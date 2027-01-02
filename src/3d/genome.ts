@@ -8,8 +8,8 @@ import { MUSCLE, SUB, GRIP } from "./rules.ts";
 export interface Plan { pairs: number; bend: number[]; hidden: number }
 export interface Genome { plan: Plan; x: Float64Array; family: number }
 /** Body numbers shared by the whole animal, then those of each pair of legs. Each is [lowest, highest]. */
-const WHOLE = { long: [0.45, 0.95], fat: [0.1, 0.17], deep: [0.9, 1.35], rate: [0.9, 2.4], head: [0.075, 0.125], neck: [0.12, 0.4], rise: [0.1, 0.95], tail: [0.2, 0.7], wide: [0.7, 1.15] } as const;
-const PAIR = { upper: [0.16, 0.34], lower: [0.16, 0.34], thick: [0.032, 0.06], at: [-0.5, 0.5], lean: [-0.35, 0.35], crouch: [0.25, 1.1], when: [-1, 1], apart: [0, 1], foot: [0.035, 0.065] } as const;
+const WHOLE = { long: [0.45, 0.95], fat: [0.1, 0.17], deep: [0.9, 1.35], rate: [0.7, 2], head: [0.075, 0.125], neck: [0.12, 0.4], rise: [0.1, 0.95], tail: [0.2, 0.7], wide: [0.7, 1.15] } as const;
+const PAIR = { upper: [0.16, 0.34], lower: [0.16, 0.34], thick: [0.032, 0.06], at: [-0.5, 0.5], lean: [-0.35, 0.35], crouch: [0.25, 1.1], when: [-1, 1], apart: [0.25, 0.75], foot: [0.035, 0.065] } as const;
 type Whole = keyof typeof WHOLE; type Pair = keyof typeof PAIR;
 const WK = Object.keys(WHOLE) as Whole[], PK = Object.keys(PAIR) as Pair[];
 export const weights = (p: Plan) => B.OUTPUTS * B.INPUTS + p.hidden * (B.INPUTS + B.OUTPUTS);

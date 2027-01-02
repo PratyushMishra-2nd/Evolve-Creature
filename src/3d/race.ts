@@ -23,11 +23,11 @@ export function race(run: Run, genomes: Genome[], land: Float64Array, t: Trial):
   });
 }
 /** What counts as good walking. Metres earn; each fault below divides what they are worth, so standing still earns nothing. */
-export const TASTE = { slide: 0.6, work: 0.25, wobble: 0.08, bounce: 1.5, astray: 1, air: 1, jerk: 2, idle: 0.6, side: 0.3 };
+export const TASTE = { slide: 0.6, work: 0.25, wobble: 0.08, bounce: 1.5, astray: 1, air: 1, jerk: 2, idle: 0.6, side: 0.3, tilt: 5 };
 export function score(r: Report, t: Trial, w = TASTE): number {
   const s = Math.max(0.5, r.live / 60), n = r.steps.length, m = Math.max(0.5, r.gain); let idle = 0;
   // Every leg should carry weight for a fair share of the time, and be lifted again and again.
   for (let i = 0; i < n; i++) idle += Math.max(0, 0.35 - r.duty[i]!) / 0.35 + Math.max(0, 0.8 - r.steps[i]! / s) / 0.8;
-  const faults = w.slide * r.slide / n / m * 2 + w.work * r.work / m + w.wobble * r.wobble + w.bounce * r.bounce + w.astray * r.astray + w.air * r.air + w.jerk * r.jerk + w.idle * idle / n;
+  const faults = w.slide * r.slide / n / m * 2 + w.work * r.work / m + w.wobble * r.wobble + w.bounce * r.bounce + w.astray * r.astray + w.air * r.air + w.jerk * r.jerk + w.idle * idle / n + w.tilt * r.tilt;
   return r.gain <= 0 ? r.gain : r.gain / (1 + faults) - w.side * Math.abs(r.side) * r.gain / (t.frames / 60);
 }
