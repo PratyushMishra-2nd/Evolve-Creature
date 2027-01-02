@@ -29,5 +29,7 @@ export function score(r: Report, t: Trial, w = TASTE): number {
   // Every leg should carry weight for a fair share of the time, and be lifted again and again.
   for (let i = 0; i < n; i++) idle += Math.max(0, 0.35 - r.duty[i]!) / 0.35 + Math.max(0, 0.8 - r.steps[i]! / s) / 0.8;
   const faults = w.slide * r.slide / n / m * 2 + w.work * r.work / m + w.wobble * r.wobble + w.bounce * r.bounce + w.astray * r.astray + w.air * r.air + w.jerk * r.jerk + w.idle * idle / n + w.tilt * r.tilt;
-  return r.gain <= 0 ? r.gain : r.gain / (1 + faults) - w.side * Math.abs(r.side) * r.gain / (t.frames / 60);
+  // Falling early spoils the whole walk, so diving forward is never the best plan.
+  const upright = 0.2 + 0.8 * Math.min(1, r.live / t.frames);
+  return r.gain <= 0 ? r.gain : upright * r.gain / (1 + faults) - w.side * Math.abs(r.side) * r.gain / (t.frames / 60);
 }

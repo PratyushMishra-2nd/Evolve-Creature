@@ -73,7 +73,7 @@ export function put(b: Float64Array, c: number, g: Genome, land: Float64Array, x
       touch(thigh, under, l.thick, 0, 0.8);
       const c0 = nc; touch(shin, [0, -l.lower / 2, 0], l.foot, 1, GRIP * grip); if (g.plan.pairs === 1) { touch(shin, [0.13, -l.lower / 2 + 0.05, s * 0.03], l.foot * 0.8, 1, GRIP * grip); touch(shin, [-0.07, -l.lower / 2, 0], l.foot * 0.8, 1, GRIP * grip); }
       const i = p * 2 + (s > 0 ? 1 : 0), k = o + B.LEGS + i * B.LEG, when = l.when + (s > 0 ? l.apart : 0);
-      b.set([s, p, when - Math.floor(when), hip, knee, c0, nc - c0, 0, want[2], kw[2], -0.06, 0.8, 0.9, 0.35], k);
+      b.set([s, p, when - Math.floor(when), hip, knee, c0, nc - c0, 0, want[2], kw[2], -0.06, 0.8, 0.9, 0.5], k);
     }
     for (let i = 0; i < weights(g.plan); i++) b[o + B.BRAIN + p * B.PAIR + (i < (B.OUTPUTS + g.plan.hidden) * B.INPUTS ? i : B.OUTPUTS * B.INPUTS + B.MAX_HIDDEN * B.INPUTS + i - (B.OUTPUTS + g.plan.hidden) * B.INPUTS)] = g.x[brainAt(g.plan, p) + i]!;
   });
